@@ -1,0 +1,203 @@
+---
+const currentPath = Astro.url.pathname;
+
+const pathGroup = Astro.locals.starlightRoute.sidebar.find(
+  (entry) =>
+    entry.type === 'group' &&
+    entry.entries.length > 1 &&
+    entry.entries.some((child) => child.type === 'link' && child.href === currentPath)
+);
+
+const currentEntry = pathGroup?.type === 'group'
+  ? pathGroup.entries.find(
+      (entry) => entry.type === 'link' && entry.href === currentPath
+    )
+  : undefined;
+
+const learningPathId = currentEntry?.type === 'link'
+  ? currentEntry.attrs['data-learning-path']
+  : undefined;
+
+const learningPathLabel = currentEntry?.type === 'link'
+  ? currentEntry.attrs['data-learning-path-label']
+  : undefined;
+
+const coreLearningPath = pathGroup?.type === 'group' && learningPathId
+  ? pathGroup.entries.flatMap((entry) => {
+      if (
+        entry.type !== 'link' ||
+        entry.attrs['data-learning-path'] !== learningPathId
+      ) {
+        return [];
+      }
+
+      return [entry];
+    })
+  : [];
+
+const currentIndex = coreLearningPath.findIndex(({ href }) => href === currentPath);
+---
+
+{
+  currentIndex >= 0 && (
+    <nav
+      class="learning-path-progress"
+      aria-label={`${learningPathLabel ?? pathGroup?.label} progress`}
+      style={`--path-steps: ${coreLearningPath.length}`}
+    >
+      <p class="eyebrow">
+        {learningPathLabel ?? pathGroup?.label}{' '}
+        <span>Step {currentIndex + 1} of {coreLearningPath.length}</span>
+      </p>
+      <ol>
+        {coreLearningPath.map((step, index) => {
+          const isCurrent = index === currentIndex;
+          const isComplete = index < currentIndex;
+
+          return (
+            <li class:list={{ current: isCurrent, complete: isComplete }}>
+              <a href={step.href} aria-current={isCurrent ? 'step' : undefined}>
+                <span class="marker" aria-hidden="true">{isComplete ? '✓' : index + 1}</span>
+                <span class="label">{step.attrs['data-path-label'] ?? step.label}</span>
+              </a>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  )
+}
+
+<style>
+  .learning-path-progress {
+    background: color-mix(in srgb, var(--sl-color-accent-low) 35%, var(--sl-color-black));
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.75rem;
+    margin-top: 1.5rem;
+    padding: 1rem 1.1rem 1.15rem;
+  }
+
+  .eyebrow {
+    align-items: baseline;
+    color: var(--sl-color-gray-2);
+    display: flex;
+    font-size: var(--sl-text-xs);
+    font-weight: 700;
+    justify-content: space-between;
+    letter-spacing: 0.04em;
+    margin: 0 0 0.75rem;
+    text-transform: uppercase;
+  }
+
+  .eyebrow span {
+    color: var(--sl-color-gray-3);
+    font-weight: 600;
+  }
+
+  ol {
+    display: grid;
+    gap: 0.5rem;
+    grid-template-columns: repeat(var(--path-steps), minmax(0, 1fr));
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  li {
+    min-width: 0;
+    position: relative;
+  }
+
+  li:not(:last-child)::after {
+    background: var(--sl-color-gray-5);
+    content: '';
+    height: 1px;
+    left: calc(50% + 1rem);
+    position: absolute;
+    right: calc(-50% + 0.5rem);
+    top: 1rem;
+    z-index: 0;
+  }
+
+  a {
+    align-items: center;
+    color: var(--sl-color-gray-2);
+    display: flex;
+    flex-direction: column;
+    font-size: 0.72rem;
+    font-weight: 600;
+    gap: 0.45rem;
+    line-height: 1.2;
+    position: relative;
+    text-align: center;
+    text-decoration: none;
+    z-index: 1;
+  }
+
+  a:hover .label {
+    color: var(--sl-color-accent-high);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .marker {
+    align-items: center;
+    background: var(--sl-color-black);
+    border: 1px solid var(--sl-color-gray-4);
+    border-radius: 999px;
+    display: inline-flex;
+    height: 2rem;
+    justify-content: center;
+    width: 2rem;
+  }
+
+  .complete .marker {
+    background: var(--sl-color-accent-low);
+    border-color: var(--sl-color-accent);
+    color: var(--sl-color-accent-high);
+  }
+
+  .current a {
+    color: var(--sl-color-white);
+  }
+
+  .current .marker {
+    background: var(--sl-color-accent);
+    border-color: var(--sl-color-accent);
+    color: var(--sl-color-black);
+    box-shadow: 0 0 0 3px var(--sl-color-accent-low);
+    transform: scale(1.25);
+  }
+
+  @media (max-width: 40rem) {
+    .learning-path-progress {
+      padding: 1rem;
+    }
+
+    ol {
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+
+    li:not(:last-child)::after {
+      bottom: -0.4rem;
+      height: auto;
+      left: 0.95rem;
+      right: auto;
+      top: 2rem;
+      width: 1px;
+    }
+
+    a {
+      flex-direction: row;
+      font-size: var(--sl-text-sm);
+      gap: 0.75rem;
+      padding-block: 0.35rem;
+      text-align: left;
+    }
+
+    .marker {
+      flex: 0 0 auto;
+    }
+  }
+</style>

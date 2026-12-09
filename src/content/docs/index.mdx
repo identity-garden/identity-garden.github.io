@@ -1,0 +1,93 @@
+---
+title: Identity Garden
+description: Understand digital identity concepts, follow protocol flows, and connect both to working evidence.
+template: splash
+next: false
+head:
+  - tag: title
+    content: Identity Garden
+hero:
+  tagline: Understand one digital identity concept at a time. Follow a complete protocol flow when you need the wider picture. Connect both to working evidence.
+  actions:
+    - text: Explore concepts
+      link: /concepts/
+      icon: open-book
+      variant: primary
+    - text: Follow a flow
+      link: /flows/
+      icon: code-branch
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+## Choose where to start
+
+You do not need to follow one long learning path. Start with the concept or
+protocol flow that answers your current question.
+
+<CardGrid>
+  <LinkCard
+    title="Understand a concept"
+    description="Learn one idea, such as token roles or PKCE, without reading a complete flow first."
+    href="/concepts/"
+  />
+  <LinkCard
+    title="Follow a complete flow"
+    description="See how participants, messages, tokens, and validation checks fit together from start to finish."
+    href="/flows/"
+  />
+</CardGrid>
+
+## From an explanation to evidence
+
+Identity Garden separates four layers. This keeps a short explanation useful
+on its own while leaving room to test a larger question.
+
+<CardGrid>
+  <Card title="Concepts" icon="open-book">
+    A concept note explains one reusable idea. It starts with the simple
+    distinction and adds precise protocol meaning when it becomes useful.
+  </Card>
+  <Card title="Flows" icon="code-branch">
+    A flow follows the participants and messages through a complete protocol
+    interaction. It shows where each concept is used.
+  </Card>
+  <Card title="Labs" icon="puzzle">
+    A lab turns an explanation into a repeatable experiment. It gives the
+    reader working code and something concrete to inspect.
+  </Card>
+  <Card title="Investigations" icon="magnifier">
+    An investigation compares a standard with a real implementation. It
+    records the evidence, limitations, and any gap that remains.
+  </Card>
+</CardGrid>
+
+Only sections with useful material appear in the main navigation. Working code
+and implementation findings are linked from a concept or flow when they are
+available.
+
+## A few useful starting points
+
+<CardGrid>
+  <LinkCard
+    title="ID Token vs Access Token"
+    description="See why two tokens returned in the same response can have different recipients and purposes."
+    href="/fundamentals/id-token-vs-access-token/"
+  />
+  <LinkCard
+    title="Why the authorization code needs proof"
+    description="Understand the problem PKCE solves and what the authorization server checks."
+    href="/fundamentals/pkce-why-the-code-needs-proof/"
+  />
+  <LinkCard
+    title="Authorization Code with PKCE"
+    description="Follow the complete interaction from the authorization request to the API call."
+    href="/fundamentals/authorization-code-with-pkce/"
+  />
+</CardGrid>
+
+## Keep unfamiliar terms close
+
+You do not need to memorize the vocabulary before you begin. The
+[digital identity glossary](/glossary/) is available whenever a term interrupts
+your reading.

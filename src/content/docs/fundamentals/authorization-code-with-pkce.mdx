@@ -1,0 +1,394 @@
+---
+title: "Authorization Code with PKCE: Follow the Flow"
+status: reviewed
+level: fundamental
+tags:
+  - oauth
+  - oidc
+  - authorization-code
+  - pkce
+---
+
+In the previous article,
+[ID Token vs Access Token: Same Flow, Different Jobs](/fundamentals/id-token-vs-access-token/),
+we used Identity Garden and Calendar API to explain the different jobs of an
+ID Token and an access token. Now we return to the same example. This time, we
+start before either token exists.
+
+You open the Identity Garden app and choose **Connect my calendar**.
+
+Identity Garden needs two results:
+
+- information it can use to create its own application session
+- enough access to the Calendar API to perform the requested operation, but no
+  more than it needs.
+
+The flow separates these jobs between its participants. You sign in through
+the calendar provider instead of sharing your password with the Identity
+Garden app. The authorization server gives Identity Garden a token intended
+for Calendar API, and the API accepts only a token intended for it. The
+authorization code also has a narrow role: because it travels through the
+browser, seeing the code alone should not be enough to obtain tokens.
+
+[Authorization Code](/glossary/#authorization-code) Flow with OpenID
+Connect and [Proof Key for Code Exchange (PKCE)](/glossary/#pkce) brings
+these pieces together. The easiest way to understand it is to follow each
+message to its destination.
+
+## The flow at a glance
+
+The map below follows the article from the first request to the API call. Each
+box has a matching section. This makes it easier to see what has already
+happened and what still needs to happen before Identity Garden can read the
+calendar.
+
+```mermaid
+flowchart TD
+    Start([User chooses<br/>Connect my calendar])
+    Prepare["Prepare the request<br/><small>state · nonce · PKCE challenge</small>"]
+    Request["1 · Request authorization<br/><small>Identity Garden<br/>→ Authorization server</small>"]
+    Decide["2 · Authenticate and decide<br/><small>User<br/>↔ Authorization server</small>"]
+    Code["3 · Return the code<br/><small>Authorization server<br/>→ Identity Garden</small>"]
+    Exchange["4 · Exchange code for tokens<br/><small>Identity Garden<br/>→ Authorization server</small>"]
+    Tokens["5 · Validate and separate tokens<br/><small>ID Token ≠ access token</small>"]
+    API["6 · Call Calendar API<br/><small>Access token<br/>→ protected resource</small>"]
+    Result([Calendar data or an error])
+
+    Start --> Prepare --> Request --> Decide --> Code --> Exchange --> Tokens --> API --> Result
+
+    click Prepare href "#prepare-the-request" "Go to: Before the browser leaves Identity Garden"
+    click Request href "#authorization-request" "Go to Step 1: Authorization Request"
+    click Decide href "#authorization-decision" "Go to Step 2: Authentication and authorization decision"
+    click Code href "#authorization-code" "Go to Step 3: Authorization code returns"
+    click Exchange href "#code-exchange" "Go to Step 4: Exchange the code"
+    click Tokens href "#token-response" "Go to Step 5: Validate and separate the tokens"
+    click API href "#calendar-api" "Go to Step 6: Call Calendar API"
+
+    classDef endpoint fill:#173f35,color:#fff,stroke:#173f35,stroke-width:2px;
+    classDef preparation fill:#edf6f1,color:#173f35,stroke:#78a994,stroke-width:2px;
+    classDef browser fill:#f7f3e8,color:#302d22,stroke:#bcae79,stroke-width:2px;
+    classDef backchannel fill:#eef3f7,color:#1f3441,stroke:#7893a3,stroke-width:2px;
+    classDef resource fill:#f2edf7,color:#382848,stroke:#9b83ae,stroke-width:2px;
+
+    class Start,Result endpoint;
+    class Prepare preparation;
+    class Request,Decide,Code browser;
+    class Exchange,Tokens backchannel;
+    class API resource;
+```
+
+Select any numbered box to jump directly to that step. The colours divide the
+flow into three useful phases: the browser-based
+authorization interaction, the direct code exchange, and the call to the
+protected API. We will now walk through the same map from top to bottom.
+
+## Who takes part in the flow?
+
+Our example has five participants:
+
+| Participant | Job in this example |
+| --- | --- |
+| User | Owns or controls access to the calendar data and chooses to connect it |
+| Browser | Carries redirects between Identity Garden and the authorization server |
+| Identity Garden app | The OAuth [client](/glossary/#client) requesting authentication and calendar access |
+| Authorization server | Processes the request, interacts with the user, and issues the code and tokens |
+| Calendar API | The [resource server](/glossary/#resource-server) protecting calendar data |
+
+In OAuth terminology, the user is the
+[resource owner](/glossary/#resource-owner): the person who can grant
+access to the protected calendar data.
+
+The browser carries some of the messages, but it is not automatically the
+OAuth client. In this example, Identity Garden is the application and the
+client. Its code can run in browser JavaScript, on a backend, or partly in both
+places. For now, we can leave that architecture choice open and focus on the
+messages in the flow.
+
+<span id="prepare-the-request"></span>
+
+## Before the browser leaves Identity Garden
+
+Identity Garden starts a new transaction. It generates:
+
+```text
+state
+nonce
+code_verifier
+```
+
+These are fresh, unpredictable values from a cryptographically secure random
+generator, saved for this transaction and bound to the browser that started
+it. See the [PKCE note](/fundamentals/pkce-why-the-code-needs-proof/#commit-now-prove-later)
+for verifier generation and length requirements.
+
+It then derives a challenge from the verifier:
+
+```text
+code_challenge = BASE64URL-ENCODE(SHA256(ASCII(code_verifier)))
+```
+
+The base64url encoding omits padding. The verifier remains with Identity
+Garden. The challenge can travel through the browser.
+
+Identity Garden saves the values it will need when the response returns. These
+include the expected `state`,
+[`nonce`](/glossary/#nonce), [issuer](/glossary/#issuer),
+[redirect URI](/glossary/#redirect-uri), and PKCE verifier.
+
+<span id="authorization-request"></span>
+
+## Step 1: the Authorization Request
+
+Identity Garden directs the browser to the authorization endpoint with a
+request resembling:
+
+```text
+response_type=code
+client_id=identity-garden
+redirect_uri=https://identity-garden.example/callback
+scope=openid calendar.read
+state=...
+nonce=...
+code_challenge=...
+code_challenge_method=S256
+```
+
+Each value has a separate purpose:
+
+- `response_type=code` asks for an authorization code
+- `client_id` identifies Identity Garden
+- `redirect_uri` identifies the registered callback
+- [`scope`](/glossary/#scope) asks for an OpenID Connect authentication
+  result and calendar read access
+- `state` helps bind the callback to the browser transaction
+- `nonce` will bind the ID Token to the authentication request
+- `code_challenge` begins the PKCE proof
+- `code_challenge_method=S256` says how the challenge was derived.
+
+The request travels through the browser over HTTPS. The verifier, client
+authentication secrets, access tokens, and refresh tokens do not belong in
+this URL.
+Other OIDC requests can legitimately include an `id_token_hint`. This example
+does not use one. The block shows parameter values, not a literal URL. The app
+URL-encodes them when it builds the request.
+
+<span id="authorization-decision"></span>
+
+## Step 2: the authorization server processes the request
+
+The authorization server checks the request before sending anything to the
+redirect URI. It checks whether the client exists, whether the redirect URI is
+registered for that client, whether the response type is supported, and
+whether the requested scopes and PKCE parameters are allowed.
+
+Next, it decides whether the requested access can be granted. This can involve:
+
+- authenticating the user when there is no acceptable session
+- showing the requested access
+- asking for consent when needed
+- reusing access that was granted earlier when its policy allows that.
+
+A successful login is one input. It is not, by itself, the decision to grant
+calendar access.
+
+<span id="authorization-code"></span>
+
+## Step 3: the code returns through the browser
+
+After a positive decision, the authorization server issues a short-lived,
+single-use authorization code. It redirects the browser to the registered
+callback:
+
+```text
+https://identity-garden.example/callback?code=...&state=...
+```
+
+The authorization server records that the code belongs to this client,
+redirect URI, granted access, and PKCE challenge.
+
+Identity Garden first compares the returned `state` with the value saved for
+this browser transaction. The response can contain either a code or an OAuth
+error.
+
+Before sending a code or verifier anywhere, it also verifies the expected
+issuer context. With RFC 9207 support, require the response's `iss` parameter
+and compare it exactly with the saved issuer. The callback above abbreviates
+that parameter. A client supporting multiple servers must prevent mix-up. It
+can use this check or another supported defense, such as a distinct callback
+for each issuer. The token endpoint comes from configuration already bound to
+that issuer.
+
+:::caution[The callback is not proof]
+Reaching the callback URL is not enough to trust the response. Identity Garden
+still has to validate the values it receives.
+:::
+
+<span id="code-exchange"></span>
+
+## Step 4: Identity Garden exchanges the code
+
+Identity Garden sends an HTTPS `POST` to the token endpoint with parameters
+encoded as `application/x-www-form-urlencoded`. There is no new browser
+redirect in this step:
+
+```text
+grant_type=authorization_code
+code=...
+redirect_uri=https://identity-garden.example/callback
+client_id=identity-garden
+code_verifier=...
+```
+
+A confidential client, or one issued client credentials, must authenticate
+using its registered method. PKCE does not replace that authentication. A
+public browser client cannot keep an embedded shared secret confidential.
+Sending its `client_id` identifies it but does not authenticate it.
+
+The token endpoint validates:
+
+- that the code exists, has not expired, and has not been used
+- that it was issued to this client
+- that the redirect URI matches the original request
+- client authentication when required
+- that the received verifier produces the challenge bound to the code.
+
+With `S256`, the final PKCE comparison is:
+
+```text
+BASE64URL-ENCODE(SHA256(ASCII(code_verifier))) == stored code_challenge
+```
+
+If the verifier is missing or does not match, the token request fails.
+
+<span id="token-response"></span>
+
+## Step 5: the tokens go to different recipients
+
+The token endpoint returns its response directly to Identity Garden. In our
+combined OAuth and OpenID Connect example, it includes:
+
+- an [ID Token](/glossary/#id-token) for Identity Garden
+- an [access token](/glossary/#access-token) for Calendar API
+- token metadata such as `token_type`, `expires_in`, and granted `scope`
+- optionally, a refresh token.
+
+`token_type` is required. `expires_in` is recommended. If it is missing, the
+provider should communicate expiry another way or document a default. `scope` may be omitted
+when it is identical to the requested scope.
+
+Identity Garden validates the ID Token, including its signature and applicable
+claims such as issuer, audience, expiration, and `nonce`. It can then establish
+its own application session. The ID Token does not have to become the session
+credential.
+
+Identity Garden treats the access token as a credential to carry to Calendar
+API. It does not use the ID Token as a substitute.
+
+For a deeper comparison, see
+[ID Token vs Access Token: Same Flow, Different Jobs](/fundamentals/id-token-vs-access-token/).
+
+<span id="calendar-api"></span>
+
+## Step 6: Identity Garden calls Calendar API
+
+Identity Garden sends the access token using the Bearer authentication scheme:
+
+```http
+GET /events
+Authorization: Bearer <access-token>
+```
+
+This request goes over HTTPS to the configured API. The token stays out of the
+query string and is not forwarded to an arbitrary URL supplied by another
+party. Otherwise, the token could reach a server that was never meant to
+receive it.
+
+Calendar API validates the access token using the rules agreed with the
+authorization server. It checks that the token is intended for Calendar API
+and that it permits this kind of operation.
+
+The API still makes the final authorization decision for the particular
+calendar, resource, action, and context. A valid token with a useful scope is
+not an instruction to allow every request.
+
+## The complete sequence
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant Browser
+    participant Client as Identity Garden
+    participant AS as Authorization Server
+    participant API as Calendar API
+
+    User->>Browser: Choose "Connect my calendar"
+    Browser->>Client: Start connection
+    Client->>Client: Create state, nonce, verifier, and challenge
+    Client-->>Browser: Navigate to authorization endpoint
+    Browser->>AS: Authorization Request + code_challenge
+    AS->>User: Authenticate and request approval when needed
+    User-->>AS: Complete interaction
+    AS-->>Browser: Redirect with code + state
+    Browser->>Client: Callback with code + state
+    Client->>Client: Validate state and expected issuer context
+    Client->>AS: Code + code_verifier at token endpoint
+    AS->>AS: Validate code, client, redirect URI, and PKCE
+    AS-->>Client: ID Token + access token + metadata
+    Client->>Client: Validate ID Token and establish application session
+    Client->>API: Request + Bearer access token
+    API->>API: Validate token and evaluate authorization policy
+    API-->>Client: Calendar data or an error
+```
+
+The diagram shows protocol roles rather than a specific deployment. In a
+browser-based client, direct client calls can execute in JavaScript. In a
+backend-for-frontend architecture, the backend holds the transaction state and
+tokens while the browser holds an application session cookie.
+
+## The optional refresh-token branch
+
+If the authorization server issues a refresh token, Identity Garden can later
+present it only to the token endpoint to request a new access token. The
+browser does not need to repeat the browser-based authorization flow every time
+an access token expires.
+
+Refresh tokens have their own storage rules, security risks, and lifecycle.
+For the public-client rotation or sender-constraint requirement, see
+[continued access](/fundamentals/choose-the-right-oauth-flow/#decide-separately-whether-access-must-continue).
+
+## Keep the jobs separate
+
+The flow becomes easier to reconstruct when every value and token has one
+memorable job:
+
+| Name in the flow | Main job | Checked or consumed by |
+| --- | --- | --- |
+| `state` | Connect the callback to the browser transaction that started it | Identity Garden |
+| `nonce` | Connect the ID Token to the authentication request | Identity Garden |
+| `code_challenge` | Represent the verifier without sending the verifier itself | Authorization server |
+| `code_verifier` | Show that the same client transaction is redeeming the code | Authorization server |
+| `code` | Carry the authorization code returned to the client | Authorization server |
+| `id_token` | Communicate an authentication result | Identity Garden |
+| `access_token` | Act as the credential for Calendar API | Calendar API |
+
+No single check proves that the whole flow is safe. The next notes look more
+closely at [why PKCE exists](/fundamentals/pkce-why-the-code-needs-proof/) and how the
+[wider threat model](/fundamentals/authorization-code-flow-threat-model/) combines several
+independent controls.
+
+## Sources
+
+- **[RFC 6749: The OAuth 2.0 Authorization Framework](https://www.rfc-editor.org/rfc/rfc6749)**<br />
+  Defines the Authorization Code grant, authorization and token endpoints, and
+  the core OAuth roles used throughout the flow.
+- **[RFC 7636: Proof Key for Code Exchange](https://www.rfc-editor.org/rfc/rfc7636)**<br />
+  Defines the PKCE verifier, challenge, transformation method, and token
+  endpoint comparison.
+- **[RFC 9700: OAuth 2.0 Security Best Current Practice](https://www.rfc-editor.org/rfc/rfc9700)**<br />
+  Provides the current security guidance behind PKCE, redirect validation, and
+  other protections applied to the flow.
+- **[RFC 9207: Authorization Server Issuer Identification](https://www.rfc-editor.org/rfc/rfc9207)**<br />
+  Defines the response issuer check before the client contacts a token endpoint.
+- **[OpenID Connect Core 1.0](https://openid.net/specs/openid-connect-core-1_0.html)**<br />
+  Adds the authentication request, ID Token, `nonce`, and client-side ID Token
+  validation rules used in the example.

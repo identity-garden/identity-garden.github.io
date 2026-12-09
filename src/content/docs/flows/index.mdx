@@ -1,0 +1,34 @@
+---
+title: Flows
+description: Follow a complete identity protocol interaction and see where each concept belongs.
+status: reviewed
+level: fundamental
+tags:
+  - oauth
+  - oidc
+next: false
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+A flow connects the wider picture. It shows which participant sends each
+message, which system validates it, and which security boundary still remains.
+Concept notes are linked where a single part needs a closer explanation.
+
+<CardGrid>
+  <LinkCard
+    title="Choose the right OAuth 2.0 mechanism"
+    description="Start with the actor, application, and device constraints before choosing a protocol path."
+    href="/fundamentals/choose-the-right-oauth-flow/"
+  />
+  <LinkCard
+    title="Authorization Code with PKCE"
+    description="Follow the browser redirects, code exchange, token response, and protected API request in order."
+    href="/fundamentals/authorization-code-with-pkce/"
+  />
+  <LinkCard
+    title="Threats, checks, and common mistakes"
+    description="Connect each validation step to the threat it addresses and the limitation it still has."
+    href="/fundamentals/authorization-code-flow-threat-model/"
+  />
+</CardGrid>

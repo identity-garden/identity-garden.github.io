@@ -1,0 +1,116 @@
+:root {
+  --sl-color-accent-low: #e5f2ec;
+  --sl-color-accent: #28624d;
+  --sl-color-accent-high: #12382b;
+  --sl-color-white: #17211d;
+  --sl-color-gray-1: #2a3933;
+  --sl-color-gray-2: #46564f;
+  --sl-color-gray-3: #6c7c75;
+  --sl-color-gray-4: #aebbb5;
+  --sl-color-gray-5: #dce4e0;
+  --sl-color-gray-6: #eef3f0;
+  --sl-color-black: #fbfdfb;
+}
+
+:root[data-theme='dark'] {
+  --sl-color-accent-low: #17382d;
+  --sl-color-accent: #88c8aa;
+  --sl-color-accent-high: #d7f3e5;
+  --sl-color-white: #f1f7f3;
+  --sl-color-gray-1: #d8e2dd;
+  --sl-color-gray-2: #aebdb5;
+  --sl-color-gray-3: #788981;
+  --sl-color-gray-4: #4a5a53;
+  --sl-color-gray-5: #2d3b35;
+  --sl-color-gray-6: #202d28;
+  --sl-color-black: #121b17;
+}
+
+.sl-markdown-content pre.mermaid {
+  display: block;
+  background: transparent;
+  border: 0;
+  margin-block: 1.5rem;
+  overflow-x: auto;
+  padding: 0;
+}
+
+.sl-markdown-content pre.mermaid svg {
+  display: block;
+  height: auto;
+  margin-inline: auto;
+  max-width: 100%;
+  min-width: 40rem;
+}
+
+.sl-markdown-content pre.mermaid svg[aria-roledescription='sequence'] {
+  min-width: 60rem;
+}
+
+.sl-markdown-content h2[id^='mistake-'] {
+  background: color-mix(in srgb, #d59a2f 9%, var(--sl-color-black));
+  border: 1px solid color-mix(in srgb, #d59a2f 32%, var(--sl-color-gray-5));
+  border-left: 0.3rem solid #b87817;
+  border-radius: 0.5rem;
+  box-sizing: border-box;
+  display: block;
+  overflow-wrap: normal;
+  padding: 0.65rem 0.85rem;
+  width: 100%;
+  word-break: normal;
+}
+
+.sl-markdown-content h2[id^='mistake-'] code {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+:root[data-theme='dark'] .sl-markdown-content h2[id^='mistake-'] {
+  background: color-mix(in srgb, #e0a43b 10%, var(--sl-color-black));
+  border-color: color-mix(in srgb, #e0a43b 30%, var(--sl-color-gray-5));
+  border-left-color: #d99a2b;
+}
+
+.sl-markdown-content h2#sources + ul {
+  display: grid;
+  gap: 0.75rem;
+  list-style: none;
+  padding: 0;
+}
+
+.sl-markdown-content h2#sources + ul > li {
+  border-left: 2px solid var(--sl-color-accent);
+  margin: 0;
+  padding: 0.15rem 0 0.15rem 0.9rem;
+}
+
+@media (min-width: 50rem) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: clamp(3rem, 7vw, 5rem) clamp(2rem, 4vw, 3rem);
+  }
+
+  .hero .stack {
+    margin-inline: auto;
+    max-width: 72rem;
+    text-align: center;
+  }
+
+  .hero .copy {
+    align-items: center;
+  }
+
+  .hero .copy > * {
+    max-width: 70ch;
+  }
+
+  .hero .actions {
+    justify-content: center;
+  }
+}
+
+@media (min-width: 64rem) {
+  html[data-has-hero] .card-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

@@ -1,0 +1,39 @@
+---
+title: Concepts
+description: Learn one digital identity idea without following a complete protocol flow first.
+status: reviewed
+level: fundamental
+tags:
+  - oauth
+  - oidc
+next: false
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+A concept note answers one focused question. It starts with the distinction
+that matters, then adds protocol terms, limitations, and sources. You can read
+it on its own or return to it while following a larger flow.
+
+<CardGrid>
+  <LinkCard
+    title="Authentication versus authorization"
+    description="Separate proving who controls an identity from deciding what an application is allowed to do."
+    href="/fundamentals/authentication-vs-authorization/"
+  />
+  <LinkCard
+    title="ID Token vs Access Token"
+    description="Follow each token to its intended recipient and understand why one cannot safely replace the other."
+    href="/fundamentals/id-token-vs-access-token/"
+  />
+  <LinkCard
+    title="Why the authorization code needs proof"
+    description="See which interception problem PKCE addresses and how the verifier proves that the same app started the flow."
+    href="/fundamentals/pkce-why-the-code-needs-proof/"
+  />
+  <LinkCard
+    title="Native application loopback redirects"
+    description="Understand how a browser can return an authorization response to an app running on the same device."
+    href="/fundamentals/native-app-loopback-redirect-uris/"
+  />
+</CardGrid>
